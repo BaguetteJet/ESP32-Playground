@@ -1,39 +1,24 @@
+// List blutooth devices by MAC and strength. If specific MAC found, turn on LED based on signal strength.
++
 #include <BLEDevice.h>
 #include <BLEUtils.h>
 #include <BLEScan.h>
 #include <BLEAdvertisedDevice.h>
-
-#include "secrets.h"
+#include <vector>
+#include <algorithm>
 
 #define MY_LED 2      // blue LED
-int scanTime = 2;     // scan every 2 seconds
+int scanTime = 1;     // scan every 2 seconds
 BLEScan* pBLEScan;
-int found = 0;
 
 // device MAC address
+#include "secrets.h"
 String targetAddress = DEVICE_MAC; 
 
-class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
-    void onResult(BLEAdvertisedDevice advertisedDevice) {
-      String foundAddress = advertisedDevice.getAddress().toString().c_str();
-      int rssi = advertisedDevice.getRSSI();
-
-      // print every device found
-      Serial.printf("%s |  %d", foundAddress.c_str(), rssi);
-
-      // check if target device
-      if (foundAddress == targetAddress) {
-        // map -90 -> 0 (off) and -40 -> 255 (bright)
-        int brightness = map(rssi, -90, -40, 0, 255);
-        brightness = constrain(brightness, 0, 255);
-        
-        analogWrite(MY_LED, brightness);
-        Serial.printf(" >>> TARGET");
-        found = 1;
-      }
-      Serial.printf("\n");
-    }
-};
+// comparison function to sort by strength
+bool compareRSSI(BLEAdvertisedDevice a, BLEAdvertisedDevice b) {
+  return a.getRSSI() > b.getRSSI();
+}
 
 void setup() {
   Serial.begin(115200);
@@ -41,22 +26,47 @@ void setup() {
   
   BLEDevice::init("");
   pBLEScan = BLEDevice::getScan(); 
-  pBLEScan->setAdvertisedDeviceCallbacks(new MyAdvertisedDeviceCallbacks());
   pBLEScan->setActiveScan(true); 
   pBLEScan->setInterval(100);
   pBLEScan->setWindow(99); 
 }
 
 void loop() {
-  found = 0;
   BLEScanResults *foundDevices = pBLEScan->start(scanTime, false);
+  int count = foundDevices->getCount();
+  bool targetFound = false;
 
-  // clear the LED if not found
-  if (found == 0) {
-    analogWrite(MY_LED, 0); 
+  // move found devices to a vector for sorting
+  std::vector<BLEAdvertisedDevice> deviceList;
+  for (int i = 0; i < count; i++) {
+    deviceList.push_back(foundDevices->getDevice(i));
   }
 
-  Serial.println("--- scan complete ---");
+  // sort devices strongest to weakest
+  std::sort(deviceList.begin(), deviceList.end(), compareRSSI);
+
+  // print sorted list and handle LED
+  for (auto d : deviceList) {
+    String addr = d.getAddress().toString().c_str();
+    int rssi = d.getRSSI();
+    
+    Serial.printf("%s |  %d", addr.c_str(), rssi);
+
+    // check if target device
+    if (addr == targetAddress) {
+      targetFound = true;
+      // map -90 -> 0 (off) and -40 -> 255 (bright)
+      int brightness = constrain(map(rssi, -90, -40, 0, 255), 0, 255);
+      analogWrite(MY_LED, brightness);
+      Serial.printf(" >>> TARGET");
+    }
+    Serial.printf("\n");
+  }
+
+  // clear the LED if not found
+  if (!targetFound) {
+    analogWrite(MY_LED, 0); 
+  }
   pBLEScan->clearResults();   // delete results from BLEScan buffer to release memory
-  delay(0);
+  Serial.println("--- scan complete ---");
 }

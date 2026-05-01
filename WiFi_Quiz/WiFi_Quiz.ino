@@ -12,6 +12,7 @@ const char* HTML = R"rawliteral(
 <!DOCTYPE html>
 <html>
 <head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{font-family:sans-serif;padding:20px;max-width:600px;margin:auto}
@@ -87,15 +88,21 @@ void setup() {
   WiFi.softAP("join to play quiz");
 
   dnsServer.start(DNS_PORT, "*", apIP);
+  
+  // ignore favicon
+  server.on("/favicon.ico", []() { server.send(204); });
 
   server.on("/", handleRoot);
-  server.onNotFound(handleRoot); // captive portal redirect
 
-   server.on("/score", [](){
-    String ip = server.client().remoteIP().toString();
-    String s = server.arg("v");
-    Serial.println(server.client().remoteIP().toString()+" scored "+server.arg("v")+"/5");
+  server.on("/score", [](){
+    Serial.println(server.client().remoteIP().toString() + " scored " + server.arg("v") + "/5");
     server.send(200, "text/plain", "OK");
+  });
+
+  // Captive Portal Redirect
+  server.onNotFound([]() {
+    server.sendHeader("Location", "http://192.168.4.1/", true);
+    server.send(302, "text/plain", ""); 
   });
   
   server.begin();

@@ -52,7 +52,7 @@ button{padding:10px 20px;font-size:16px}
 <input type=radio name=q4 value=0>大本钟
 </div><br>
 
-<div>5. f(x)=xˣ for x>0, what is f'(x)?<br>
+<div>5. f(x)=xˣ for x>0, what is f'(1)?<br>
 <input type=radio name=q5 value=1>1<br>
 <input type=radio name=q5 value=0>0<br>
 <input type=radio name=q5 value=0>e<br>
@@ -88,7 +88,7 @@ void setup() {
   WiFi.softAP("join to play quiz");
 
   dnsServer.start(DNS_PORT, "*", apIP);
-  
+
   // ignore favicon
   server.on("/favicon.ico", []() { server.send(204); });
 
@@ -104,7 +104,7 @@ void setup() {
     server.sendHeader("Location", "http://192.168.4.1/", true);
     server.send(302, "text/plain", ""); 
   });
-  
+
   server.begin();
 }
 
